@@ -15,7 +15,9 @@ another printer or use different stock.
 
 ## Start
 
-Double-click `Synergy Plant Tag Studio.exe` in this folder, or run `Run App.cmd`.
+Download and run the Windows executable attached to the GitHub release. In a
+source or build folder, double-click `Synergy Plant Tag Studio.exe` or run
+`Run App.cmd`.
 
 1. Open **Output settings…** beside the preview. Choose `CAB MACH1/300` or
    **Save as PRN print file**. The selected destination and printer status stay
