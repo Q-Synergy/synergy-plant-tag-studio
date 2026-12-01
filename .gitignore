@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.prn
+*.PRN
+*.log
+Synergy Plant Tag Studio.exe
+DESIGN_PROFILE.md

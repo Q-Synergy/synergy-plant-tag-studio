@@ -1,0 +1,131 @@
+SYNERGY PLANT TAG STUDIO - VERSION HISTORY
+==========================================
+
+Current version: 1.4.6
+
+
+VERSION 1.4.6 - MATCHED CORNER RENDERING - 1 DECEMBER 2026
+--------------------------------------------------------
+
+- Shared the same antialiased corner rendering across cards, controls, and
+  the CSV review dialog.
+- Rounded the preview and CSV table frames and the print progress meter.
+  Made room for the full status line during printing.
+- Matched the table headings and scrollbars to the app palette.
+- Clarified the supported CAB MACH1/300 and Dura Tag stock, and warned users
+  that raw EZPL output cannot verify the physical printer or loaded stock.
+
+
+VERSION 1.4.5 - IMPORT FOLDER AND REVIEW CONTROLS - 1 DECEMBER 2026
+----------------------------------------------------------------
+
+- CSV import starts in Downloads and remembers the last selected folder.
+- Review and create appears after a valid sequence or confirmed import.
+  Progress and Stop appear during printing.
+- Unified the default corner radius for cards, fields, buttons, the view
+  selector, and the main app's printer dropdown.
+
+
+VERSION 1.4.4 - MATCHED FIELD CORNERS - 1 DECEMBER 2026
+-----------------------------------------------------
+
+- Aligned the numeric step button corners with their field borders and
+  kept the gap even when the field is focused.
+- Standardized main window and card spacing using shared values.
+
+
+VERSION 1.4.3 - STYLED NUMERIC FIELDS - 1 DECEMBER 2026
+------------------------------------------------------
+
+- Matched the First no. and Quantity step buttons to the app's rounded
+  fields, with smooth chevrons and even spacing.
+
+
+VERSION 1.4.2 - SMOOTHER PRINTER SETTINGS SWITCH - 1 DECEMBER 2026
+----------------------------------------------------------------
+
+- Antialiased the switch track, thumb, and focus outline.
+
+
+VERSION 1.4.1 - CONTROL SPACING AND FOCUS - 1 DECEMBER 2026
+--------------------------------------------------------
+
+- Made switch padding and its focus outline even around the rounded ends.
+- Made the view selector and print progress panel insets consistent.
+- Clicking passive areas clears control focus in the main window and the
+  CSV review dialog. Keyboard focus remains visible on the active control.
+
+
+VERSION 1.4.0 - LABEL WORKSPACES - 1 DECEMBER 2026
+-------------------------------------------------
+
+- The printer settings switch starts on. Click the switch itself or use the
+  keyboard when focused. Studio mode uses darkness 10, speed 3 in/s and
+  tear-off 13 mm.
+- Prepare labels now has Plant tags and Bucket tags views, with Import CSV
+  available in the panel header.
+- CSV import detects the format by its headers and routes confirmed plant
+  rows to Plant tags. Bucket fields and output are pending confirmation.
+
+
+VERSION 1.3.1 - TEAR-OFF PRESET - 30 NOVEMBER 2026
+------------------------------------------------
+
+- Set the Studio's manual tear-off preset to 13 mm, matching the tested
+  setting on the farm's CAB MACH1/300.
+
+
+VERSION 1.3.0 - PRINTER SETTINGS OPTION - 30 NOVEMBER 2026
+-------------------------------------------------------
+
+- Added an option to use the CAB's active speed, darkness and tear-off
+  settings for direct printing and saved PRN jobs.
+- The Studio defaults remain selected on launch. Both modes send the
+  plant-tag dimensions, black-mark registration and thermal-transfer mode.
+
+
+VERSION 1.2.0 - TABLET QR UPDATE - 27 OCTOBER 2026
+---------------------------------------------------
+
+- Changed the QR format to Version 2 with error correction M, producing a
+  25 x 25 data matrix for the supported plant Tag IDs.
+- Increased each QR module from 7 to 9 printer dots.
+- The printed QR matrix is approximately 19.1 mm square and is centred on
+  each 25 mm tag with approximately 3 mm of clear label around it.
+- Preserved the exact uppercase Tag ID as the QR payload.
+- Updated the application, executable metadata, manual and specification to
+  version 1.2.0.
+- Software generation and PRN checks passed. Physical print-and-scan checks
+  on a HyTab and Blackview remain pending until the printer is available.
+
+
+VERSION 1.1.0 - QR RELIABILITY UPDATE - 14 OCTOBER 2026
+--------------------------------------------------------
+
+- Increased the QR code from approximately 16.8 mm to 21.9 mm square,
+  including its required white quiet zone.
+- Increased each QR module from 6 to 7 printer dots.
+- Changed the QR format from Version 2 / error correction M to
+  Version 3 / error correction H.
+- Kept a full four-module white quiet zone around every QR code.
+- Moved the QR code to the lowest safe position on the tag. The complete
+  QR image ends approximately 1.1 mm above the tag edge.
+- Reduced the print speed from 5 inches per second to 3 inches per second
+  to improve the transfer of small QR details.
+- Added the version number to the app window and header.
+- Updated the executable version metadata to 1.1.0.
+- Clarified QR verification: a phone verifies the encoded Tag ID text, while
+  a handheld barcode scanner verifies lookup through the farm app scan field.
+
+
+VERSION 1.0.0 - INITIAL RELEASE - 13 OCTOBER 2026
+-------------------------------------------------
+
+- Created numbered plant-tag sequences from a batch code, cultivar,
+  first plant number and quantity.
+- Imported UTF-8 farm-app CSV files after a review and confirmation step.
+- Printed four 25 x 176 mm plant tags across each physical row.
+- Printed the Tag ID, cultivar and Tag ID QR content in the lower 90 mm.
+- Added live label previews, printer detection, print confirmation,
+  progress tracking, stop control and PRN file output.
+- Restricted direct printing to a connected CAB MACH1/300 queue.
