@@ -63,7 +63,7 @@ dimensions, black-mark registration, alignment and thermal-transfer mode.
 
 ### Create sequence
 
-Enter a batch code, cultivar, starting plant number and quantity. For example,
+Enter a batch code, strain name, starting plant number and quantity. For example,
 batch `PER-2026-W10-001`, start `79`, and quantity `3` generates:
 
 - `SF-PLANT-PER-2026-W10-001-079`
@@ -73,32 +73,28 @@ batch `PER-2026-W10-001`, start `79`, and quantity `3` generates:
 Batch codes are converted to uppercase. Starting plant number and quantity
 must each be between 1 and 999.
 
-Continue in the empty row below to add another batch or cultivar.
+Continue in the empty row below to add another batch or strain name.
 
 ### Import CSV
 
-Select **Import CSV…** from either label view and choose a UTF-8,
+Select **Import CSV…** and choose a UTF-8,
 comma-separated file. The picker starts in Downloads and remembers the folder
-from the last file you selected, including after an app restart. The app checks
-the headers to identify the label type
-and shows the detected type in the review window. Confirming puts the data
-in the matching view. Plant tags use these headers:
+from the last file you selected, including after an app restart. The review
+window displays the rows before you confirm the import. Plant tag exports use
+these headers:
 
 ```text
-tag,cultivar,batch_code
+strain_name,plant_code
 ```
 
-Bucket tags have a separate workspace. Their CSV format, preview and output
-are pending confirmation of the fields and physical label design.
-
-Each row of the plant CSV becomes one label, in the supplied order. `tag` is printed as the
-large text and encoded in the QR; `cultivar` is printed as supplied;
-`batch_code` appears in the import table for reference. Cultivar names such as
-`Banana Shack #4` are supported. See `Sample Plant Tags.csv` for an example.
+Each row of the plant CSV becomes one label, in the supplied order. `plant_code` is printed as the
+large text and encoded in the QR; `strain_name` is printed as supplied.
+Strain names such as `Ocean Fruit #5` are supported. See `Sample Plant Tags.csv` for an example.
 
 The farm app owns the plant data. This tool only checks that the required
-columns exist, the cultivar is present, and the Tag ID fits the 30-character
-print/QR format. It does not infer, renumber, sort, or deduplicate CSV rows.
+columns exist, the strain name is present, and the Plant code fits the 30-character
+print/QR format. Batch code is derived from the Plant code. It does not infer,
+renumber, sort, or deduplicate CSV rows.
 
 Physical rows are sent one at a time. The progress area shows both rows and
 actual tags, and **Cancel remaining** stops rows that have not yet been sent.

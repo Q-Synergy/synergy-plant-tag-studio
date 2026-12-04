@@ -65,9 +65,7 @@ PRINT_COMPATIBILITY_NOTICE = (
     "produce incorrect output or unexpected printer behavior."
 )
 PLANT_TAGS = "plant"
-BUCKET_TAGS = "bucket"
-PLANT_CSV_HEADERS = ("tag", "cultivar", "batch_code")
-BUCKET_SETUP_PENDING = "Bucket tag fields and layout are awaiting confirmation."
+PLANT_CSV_HEADERS = ("strain_name", "plant_code")
 COLOR_BG = "#F5F4F1"
 COLOR_CARD = "#FFFFFF"
 COLOR_INK = "#202722"
@@ -172,7 +170,7 @@ def make_app_icon(size: int) -> ImageTk.PhotoImage:
 @dataclass
 class Tag:
     tag_id: str
-    cultivar: str
+    strain_name: str
 
 
 class QrV2M:
@@ -483,8 +481,8 @@ def render_tags(tags: list[Tag]) -> Image.Image:
 
     for index, tag in enumerate((tags + [Tag("", "")] * 4)[:4]):
         tag_id = tag.tag_id.strip().upper()
-        cultivar = tag.cultivar.strip()
-        if not tag_id and not cultivar:
+        strain_name = tag.strain_name.strip()
+        if not tag_id and not strain_name:
             continue
         if not tag_id:
             raise ValueError(f"Tag {index + 1}: enter a Tag ID.")
@@ -494,10 +492,10 @@ def render_tags(tags: list[Tag]) -> Image.Image:
 
         available = qr_top - text_top - mm(QR_CLEARANCE_MM)
         id_image = fitted_vertical_text(tag_id, available, mm(6.0), 72, True)
-        cultivar_image = fitted_vertical_text(cultivar, available, mm(6.0), 72, False)
+        strain_name_image = fitted_vertical_text(strain_name, available, mm(6.0), 72, False)
 
         centers = (slot_x + mm(7.5), slot_x + mm(17.5))
-        for image, center in ((id_image, centers[0]), (cultivar_image, centers[1])):
+        for image, center in ((id_image, centers[0]), (strain_name_image, centers[1])):
             if image.width > 1:
                 # Both fields share the same leading edge. When the long tag is
                 # viewed horizontally, this is conventional left alignment.
@@ -543,7 +541,7 @@ def make_preview(print_image: Image.Image, *, placeholder_from: int | None = Non
         first_blank_slot = max(0, min(4, placeholder_from))
         for index in range(first_blank_slot, 4):
             slot_x = mm(index * TAG_WIDTH_MM)
-            # The two tall boxes are the Tag ID and cultivar positions. The
+            # The two tall boxes are the Tag ID and strain-name positions. The
             # square box is the QR position. These exist only in the preview.
             for left_mm, right_mm in ((4.0, 11.0), (14.0, 21.0)):
                 draw_dotted_rectangle(
@@ -869,7 +867,7 @@ class InputRow:
     frame: ttk.Frame
     number_label: ttk.Label
     batch_code_var: tk.StringVar
-    cultivar_var: tk.StringVar
+    strain_name_var: tk.StringVar
     start_var: tk.StringVar
     quantity_var: tk.StringVar
 
@@ -912,6 +910,18 @@ def validate_tag_for_batch(tag_id: str, batch_code: str, context: str) -> None:
         raise ValueError(f"{context}: Tag ID must end in a 3-digit plant number.")
 
 
+def batch_code_from_plant_code(plant_code: str, context: str) -> str:
+    prefix = "SF-PLANT-"
+    if not plant_code.startswith(prefix):
+        raise ValueError(f"{context}: Plant code must start with {prefix}.")
+    suffix_start = plant_code.rfind("-")
+    if suffix_start < len(prefix):
+        raise ValueError(f"{context}: Plant code must end in a 3-digit plant number.")
+    batch_code = plant_code[len(prefix):suffix_start]
+    validate_tag_for_batch(plant_code, batch_code, context)
+    return batch_code
+
+
 def read_plant_csv_rows(reader: csv.DictReader, columns: dict[str, str]) -> list[CsvRecord]:
     records: list[CsvRecord] = []
     for row in reader:
@@ -923,15 +933,14 @@ def read_plant_csv_rows(reader: csv.DictReader, columns: dict[str, str]) -> list
         if not any(value.strip() for value in raw_values):
             continue
         line = reader.line_num
-        tag_id = (row.get(columns["tag"]) or "").strip()
-        cultivar = (row.get(columns["cultivar"]) or "").strip()
-        batch_code = (row.get(columns["batch_code"]) or "").strip()
+        tag_id = (row.get(columns["plant_code"]) or "").strip()
+        strain_name = (row.get(columns["strain_name"]) or "").strip()
         context = f"CSV line {line}"
-        if not cultivar:
-            raise ValueError(f"{context}: cultivar is empty.")
+        if not strain_name:
+            raise ValueError(f"{context}: strain_name is empty.")
+        batch_code = batch_code_from_plant_code(tag_id, context)
         # The farm app owns the plant data. Validate what the printer needs.
-        validate_tag_id(tag_id, context)
-        records.append(CsvRecord(Tag(tag_id, cultivar), batch_code, line))
+        records.append(CsvRecord(Tag(tag_id, strain_name), batch_code, line))
 
     if not records:
         raise ValueError("The CSV contains no plant rows.")
@@ -958,7 +967,10 @@ def read_label_csv(path: Path) -> tuple[str, list[CsvRecord]]:
             columns[key] = header
         matches = [kind for kind, (required, _) in CSV_LABEL_FORMATS.items() if set(required) <= columns.keys()]
         if not matches:
-            raise ValueError("CSV headers do not match a supported label type. Plant tags require tag, cultivar and batch_code.")
+            raise ValueError(
+                "CSV headers do not match the supported format. "
+                "Plant tags require strain_name and plant_code."
+            )
         if len(matches) > 1:
             raise ValueError("The CSV headers match more than one label type. Use the export for a single label type.")
         label_type = matches[0]
@@ -1502,7 +1514,6 @@ class PlantTagApp(tk.Tk):
         self.printer_options = [SAVE_DESTINATION]
         self.printer_combo: ttk.Combobox | None = None
         self.output_settings_window: tk.Toplevel | None = None
-        self.label_type = PLANT_TAGS
         self.plant_source = "sequence"
         self.last_import_folder = read_last_import_folder()
         self.job_ready = False
@@ -1767,20 +1778,13 @@ class PlantTagApp(tk.Tk):
         RoundedButton(
             source_card, text="Import CSV…", command=self.load_csv, width=122,
         ).grid(row=0, column=1, sticky="e")
-        self.label_type_switch = SegmentedControl(
-            source_card,
-            [("Plant tags", PLANT_TAGS), ("Bucket tags", BUCKET_TAGS)],
-            self.select_label_type,
-        )
-        self.label_type_switch.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(UI_CONTROL_GAP, UI_TIGHT_GAP))
         source_content = ttk.Frame(source_card, style="Card.TFrame")
-        source_content.grid(row=2, column=0, columnspan=2, sticky="nsew")
+        source_content.grid(row=1, column=0, columnspan=2, sticky="nsew")
         source_content.columnconfigure(0, weight=1)
         source_content.rowconfigure(0, weight=1)
 
         self.generate_tab = ttk.Frame(source_content, padding=UI_CONTROL_GAP, style="Pane.TFrame")
         self.csv_tab = ttk.Frame(source_content, padding=UI_CONTROL_GAP, style="Pane.TFrame")
-        self.bucket_tab = ttk.Frame(source_content, padding=UI_CONTROL_GAP, style="Pane.TFrame")
         self.generate_tab.grid(row=0, column=0, sticky="nsew")
 
         self.generate_tab.columnconfigure(0, weight=1)
@@ -1835,7 +1839,7 @@ class PlantTagApp(tk.Tk):
         ttk.Label(columns, text="Batch code", style="Column.TLabel").grid(
             row=0, column=1, sticky="w", padx=(UI_CONTROL_GAP, 0)
         )
-        ttk.Label(columns, text="Cultivar name", style="Column.TLabel").grid(
+        ttk.Label(columns, text="Strain name", style="Column.TLabel").grid(
             row=0, column=2, sticky="w", padx=(UI_CONTROL_GAP, 0)
         )
         ttk.Label(columns, text="First plant number", style="Column.TLabel").grid(
@@ -1845,10 +1849,6 @@ class PlantTagApp(tk.Tk):
             row=0, column=4, sticky="w", padx=(UI_CONTROL_GAP, 0)
         )
         self._bind_rows_mousewheel(columns)
-
-        ttk.Label(
-            self.bucket_tab, text=BUCKET_SETUP_PENDING, style="Muted.TLabel", wraplength=440,
-        ).grid(row=0, column=0, sticky="w")
 
         self.csv_tab.columnconfigure(0, weight=1)
         ttk.Label(
@@ -2024,26 +2024,18 @@ class PlantTagApp(tk.Tk):
         self.output_hint_label.configure(wraplength=wraplength)
         self.output_status_label.configure(wraplength=wraplength)
 
-    def select_label_type(self, label_type: str) -> None:
-        self.label_type_switch.set(label_type)
-        self.label_type = label_type
-        self.show_label_workspace()
-
     def select_plant_source(self, source: str) -> None:
         self.plant_source = source
         self.show_label_workspace()
 
     def show_label_workspace(self) -> None:
-        for tab in (self.generate_tab, self.csv_tab, self.bucket_tab):
+        for tab in (self.generate_tab, self.csv_tab):
             tab.grid_remove()
         if self.csv_records:
             self.resume_csv_button.pack(side="right")
         else:
             self.resume_csv_button.pack_forget()
-        if self.label_type == BUCKET_TAGS:
-            tab = self.bucket_tab
-        else:
-            tab = self.csv_tab if self.plant_source == "csv" else self.generate_tab
+        tab = self.csv_tab if self.plant_source == "csv" else self.generate_tab
         tab.grid(row=0, column=0, sticky="nsew")
         self.on_destination_changed()
         if self.preview_after_id is not None:
@@ -2093,7 +2085,7 @@ class PlantTagApp(tk.Tk):
 
     def add_input_row(self) -> None:
         batch_code_var = tk.StringVar()
-        cultivar_var = tk.StringVar()
+        strain_name_var = tk.StringVar()
         start_var = tk.StringVar(value="1")
         quantity_var = tk.StringVar(value="1")
         frame = ttk.Frame(self.rows_inner, style="Card.TFrame")
@@ -2112,7 +2104,7 @@ class PlantTagApp(tk.Tk):
         RoundedField(frame, textvariable=batch_code_var).grid(
             row=0, column=1, sticky="ew", padx=(UI_CONTROL_GAP, 0)
         )
-        RoundedField(frame, textvariable=cultivar_var).grid(
+        RoundedField(frame, textvariable=strain_name_var).grid(
             row=0, column=2, sticky="ew", padx=(UI_CONTROL_GAP, 0)
         )
         RoundedField(frame, textvariable=start_var, width=66, kind="number").grid(
@@ -2122,17 +2114,17 @@ class PlantTagApp(tk.Tk):
             row=0, column=4, sticky="ew", padx=(UI_CONTROL_GAP, 0)
         )
         self._bind_rows_mousewheel(frame)
-        row = InputRow(frame, number_label, batch_code_var, cultivar_var, start_var, quantity_var)
+        row = InputRow(frame, number_label, batch_code_var, strain_name_var, start_var, quantity_var)
         self.input_rows.append(row)
         batch_code_var.trace_add("write", self.on_inputs_changed)
-        cultivar_var.trace_add("write", self.on_inputs_changed)
+        strain_name_var.trace_add("write", self.on_inputs_changed)
         start_var.trace_add("write", self.schedule_preview)
         quantity_var.trace_add("write", self.schedule_preview)
         self.after_idle(self._show_last_input_row)
 
     @staticmethod
     def row_has_content(row: InputRow) -> bool:
-        return bool(row.batch_code_var.get().strip() or row.cultivar_var.get().strip())
+        return bool(row.batch_code_var.get().strip() or row.strain_name_var.get().strip())
 
     def on_inputs_changed(self, *_args) -> None:
         if not self.adjusting_rows:
@@ -2154,13 +2146,13 @@ class PlantTagApp(tk.Tk):
         seen: dict[str, int] = {}
         for index, row in enumerate(self.input_rows, 1):
             batch_code = row.batch_code_var.get().strip().upper()
-            cultivar = row.cultivar_var.get().strip()
-            if not batch_code and not cultivar:
+            strain_name = row.strain_name_var.get().strip()
+            if not batch_code and not strain_name:
                 continue
             if not batch_code:
                 raise ValueError(f"Entry {index}: enter a batch code.")
-            if require_complete and not cultivar:
-                raise ValueError(f"Entry {index}: enter a cultivar.")
+            if require_complete and not strain_name:
+                raise ValueError(f"Entry {index}: enter a strain name.")
 
             invalid_batch = sorted(set(batch_code) - set("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"))
             if invalid_batch:
@@ -2196,12 +2188,10 @@ class PlantTagApp(tk.Tk):
                 if tag_id in seen:
                     raise ValueError(f"Entry {index}: {tag_id} duplicates entry {seen[tag_id]}.")
                 seen[tag_id] = index
-                tags.append(Tag(tag_id, cultivar))
+                tags.append(Tag(tag_id, strain_name))
         return tags
 
     def active_tags(self, require_data: bool, require_complete: bool) -> list[Tag]:
-        if self.label_type != PLANT_TAGS:
-            raise ValueError(BUCKET_SETUP_PENDING)
         if self.plant_source == "csv":
             tags = [record.tag for record in self.csv_records]
             if require_data and not tags:
@@ -2209,7 +2199,7 @@ class PlantTagApp(tk.Tk):
             return tags
         tags = self.custom_tags(require_complete)
         if require_data and not tags:
-            raise ValueError("Enter at least one batch code, cultivar, start number and quantity.")
+            raise ValueError("Enter at least one batch code, strain name, start number and quantity.")
         return tags
 
     def layout_rows(self, require_data: bool, require_complete: bool) -> list[list[Tag]]:
@@ -2233,9 +2223,8 @@ class PlantTagApp(tk.Tk):
         remember_import_folder(csv_path.parent)
         try:
             label_type, records = read_label_csv(csv_path)
-            # Only plant tag rows have a review and output workflow today.
             if label_type != PLANT_TAGS:
-                raise ValueError(BUCKET_SETUP_PENDING)
+                raise ValueError("Unsupported label type.")
             self.show_csv_preview(
                 records=records,
                 file_name=csv_path.name,
@@ -2275,7 +2264,7 @@ class PlantTagApp(tk.Tk):
             f"{count_phrase(len(counts), 'batch', 'batches')} • {details}"
         )
         self.plant_source = "csv"
-        self.select_label_type(PLANT_TAGS)
+        self.show_label_workspace()
 
     def show_csv_preview(
         self,
@@ -2332,15 +2321,15 @@ class PlantTagApp(tk.Tk):
         table_area.rowconfigure(0, weight=1)
         tree = ttk.Treeview(
             table_area,
-            columns=("tag", "cultivar", "batch"),
+            columns=("tag", "strain_name", "batch"),
             show="headings",
             selectmode="browse",
         )
         tree.heading("tag", text="Tag ID")
-        tree.heading("cultivar", text="Cultivar")
+        tree.heading("strain_name", text="Strain name")
         tree.heading("batch", text="Batch code")
         tree.column("tag", width=330, minwidth=260, stretch=False)
-        tree.column("cultivar", width=240, minwidth=180, stretch=False)
+        tree.column("strain_name", width=240, minwidth=180, stretch=False)
         tree.column("batch", width=240, minwidth=180, stretch=False)
         vertical = ttk.Scrollbar(table_area, orient="vertical", command=tree.yview)
         horizontal = ttk.Scrollbar(table_area, orient="horizontal", command=tree.xview)
@@ -2349,7 +2338,7 @@ class PlantTagApp(tk.Tk):
         vertical.grid(row=0, column=1, sticky="ns")
         horizontal.grid(row=1, column=0, sticky="ew", pady=(5, 0))
         for record in preview_records:
-            tree.insert("", "end", values=(record.tag.tag_id, record.tag.cultivar, record.batch_code))
+            tree.insert("", "end", values=(record.tag.tag_id, record.tag.strain_name, record.batch_code))
 
         controls = ttk.Frame(content, style="Card.TFrame")
         controls.grid(row=3, column=0, sticky="e", pady=(10, 0))
@@ -2504,7 +2493,7 @@ class PlantTagApp(tk.Tk):
 
     def update_output_controls(self) -> None:
         printing = self.print_thread is not None
-        ready = self.job_ready and self.label_type == PLANT_TAGS
+        ready = self.job_ready
         if printing:
             self.output_button.grid_remove()
             self.output_hint_label.grid_remove()
@@ -2527,11 +2516,7 @@ class PlantTagApp(tk.Tk):
             else:
                 self.output_button.grid_remove()
                 self.output_status_label.grid_remove()
-                self.output_hint_var.set(
-                    BUCKET_SETUP_PENDING
-                    if self.label_type == BUCKET_TAGS
-                    else "Complete label preparation to enable output."
-                )
+                self.output_hint_var.set("Complete label preparation to enable output.")
                 self.output_hint_label.grid()
 
     def schedule_preview(self, *_args) -> None:
@@ -2541,20 +2526,11 @@ class PlantTagApp(tk.Tk):
 
     @staticmethod
     def preview_key(row: list[Tag]) -> tuple[tuple[str, str], ...]:
-        return tuple((tag.tag_id, tag.cultivar) for tag in row)
+        return tuple((tag.tag_id, tag.strain_name) for tag in row)
 
     def preview(self, quiet: bool = False) -> None:
         self.preview_after_id = None
         self.job_ready = False
-        if self.label_type == BUCKET_TAGS:
-            self.preview_description.configure(text=BUCKET_SETUP_PENDING)
-            self.preview_sources = []
-            self.preview_total_rows = 0
-            self.draw_preview()
-            if self.print_thread is None:
-                self.status_var.set("Bucket tag output is pending.")
-            self.update_output_controls()
-            return
         self.preview_description.configure(text="Each row holds four tags. Layout guides appear in the preview only.")
         try:
             ready = False
@@ -2788,6 +2764,13 @@ class PlantTagApp(tk.Tk):
 
 def self_test(output: Path | None = None) -> None:
     sample = "SF-PLANT-PER-2026-W10-001-081"
+    sample_path = Path(__file__).with_name("Sample Plant Tags.csv")
+    label_type, sample_records = read_label_csv(sample_path)
+    assert label_type == PLANT_TAGS
+    assert len(sample_records) == 3
+    assert sample_records[0].tag.strain_name == "Ocean Fruit #5"
+    assert sample_records[0].tag.tag_id == "SF-PLANT-OCE-2026-W39-006-001"
+    assert sample_records[0].batch_code == "OCE-2026-W39-006"
     assert count_phrase(1, "batch", "batches") == "1 batch"
     assert count_phrase(2, "batch", "batches") == "2 batches"
     qr = qr_image(sample)
